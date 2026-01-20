@@ -1,0 +1,131 @@
+#include <PS4Controller.h>
+#include <BTS7960.h>
+
+/* ================== PIN DEFINITIONS ================== */
+const uint8_t EN1    = 12;
+const uint8_t L_PWM1 = 32;
+const uint8_t R_PWM1 = 33;
+
+const uint8_t EN2    = 14;
+const uint8_t L_PWM2 = 26;
+const uint8_t R_PWM2 = 27;
+
+/* ================== MOTOR OBJECTS ================== */
+BTS7960 motorController1(EN1, L_PWM1, R_PWM1);
+BTS7960 motorController2(EN2, L_PWM2, R_PWM2);
+
+/* ================== SPEED SETTINGS ================== */
+const float maxSpeed      = 230;
+const float reducedSpeed  = maxSpeed * 0.7;
+const float reducedSpeed1 = maxSpeed * 0.5;
+float currentSpeed        = maxSpeed;
+
+/* ================== UTILS ================== */
+float limitSpeed(float v) {
+  return constrain(v, 0, 255);
+}
+
+/* ================== MOVEMENT FUNCTIONS ================== */
+void stopp() {
+  motorController1.Stop();
+  motorController2.Stop();
+}
+
+void gauche(float v) {
+  motorController1.TurnRight(v);
+  motorController2.TurnRight(v);
+}
+
+void droit(float v) {
+  motorController1.TurnLeft(v);
+  motorController2.TurnLeft(v);
+}
+
+void DOWN_LEFT(float v) {
+  motorController1.TurnRight(v);
+  motorController2.Stop();
+}
+
+void DOWN_RIGHT(float v) {
+  motorController2.TurnLeft(v);
+  motorController1.Stop();
+}
+
+void UP_RIGHT(float v) {
+  motorController1.TurnLeft(v);
+  motorController2.Stop();
+}
+
+void UP_LEFT(float v) {
+  motorController2.TurnRight(v);
+  motorController1.Stop();
+}
+
+void forward(float v) {
+  motorController2.TurnRight(v);
+  motorController1.TurnLeft(v);
+}
+
+void backward(float v) {
+  motorController1.TurnRight(v);
+  motorController2.TurnLeft(v);
+}
+
+/* ================== SETUP ================== */
+void setup() {
+  Serial.begin(115200);
+
+  // Replace with your PS4 MAC address
+  Ps4.begin("48:e7:29:b4:55:1c");
+  Serial.println("Waiting for PS4 controller...");
+}
+
+/* ================== LOOP ================== */
+void loop() {
+  if (!Ps4.isConnected()) {
+    stopp();
+    return;
+  }
+
+  /* ----- Speed control ----- */
+  if (Ps4.data.button.l2) {
+    currentSpeed = reducedSpeed1;
+  }
+  else if (Ps4.data.button.l1) {
+    currentSpeed = reducedSpeed;
+  }
+  else if (Ps4.data.button.r1) {
+    currentSpeed = maxSpeed;
+  }
+
+  float v = limitSpeed(currentSpeed);
+
+  /* ----- Movement control ----- */
+  if (Ps4.data.button.right && Ps4.data.button.triangle) {
+    UP_LEFT(v);
+  }
+  else if (Ps4.data.button.left && Ps4.data.button.triangle) {
+    UP_RIGHT(v);
+  }
+  else if (Ps4.data.button.right && Ps4.data.button.cross) {
+    DOWN_LEFT(v);
+  }
+  else if (Ps4.data.button.left && Ps4.data.button.cross) {
+    DOWN_RIGHT(v);
+  }
+  else if (Ps4.data.button.right) {
+    gauche(v);
+  }
+  else if (Ps4.data.button.left) {
+    droit(v);
+  }
+  else if (Ps4.data.button.triangle) {
+    forward(v);
+  }
+  else if (Ps4.data.button.cross) {
+    backward(v);
+  }
+  else {
+    stopp();
+  }
+}
